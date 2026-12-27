@@ -42,6 +42,7 @@ const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; ch
 const readBody = q => new Promise(r => { const a = []; q.on('data', c => a.push(c)); q.on('end', () => r(Buffer.concat(a))); });
 // One app server = one origin (fresh browser storage). ?fd pages use the fake Drive; ?demo pages use demo.json.
 function appServer(demoText) {
+  const web = { cache: 'no-store', add: {} }; // how the site answers (tests of a new version change it)
   const fd = FakeDrive.create();
   // The fake Drive has its own origin (like googleapis.com), so the service worker leaves it alone.
   const ds = http.createServer(async (q, r) => {
@@ -61,8 +62,9 @@ function appServer(demoText) {
       else if (p === '/index.html' && u.searchParams.has('fd')) out = fs.readFileSync(path.join(WEB, 'index.html'), 'utf8').replace('<script src="calc.js"></script>', '<script src="test/fake-drive.js"></script>\n<script src="calc.js"></script>').replace("connect-src 'self'", "connect-src 'self' " + dBase);
       else { const f = path.join(WEB, p); if (f.startsWith(WEB) && fs.existsSync(f) && fs.statSync(f).isFile()) out = fs.readFileSync(f); }
       if (out == null) { r.writeHead(404); return r.end(); }
-      r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream', 'Cache-Control': 'no-store' }); r.end(out);
-    }).listen(0, '127.0.0.1', () => res({ s, fd, base: `http://127.0.0.1:${s.address().port}/`, close: () => { s.close(); ds.close(); } }));
+      if (web.add[p]) out = String(out) + web.add[p];
+      r.writeHead(200, { 'Content-Type': TYPES[path.extname(p)] || 'application/octet-stream', 'Cache-Control': web.cache }); r.end(out);
+    }).listen(0, '127.0.0.1', () => res({ s, fd, web, base: `http://127.0.0.1:${s.address().port}/`, close: () => { s.close(); ds.close(); } }));
   });
 }
 
@@ -327,6 +329,17 @@ async function screenChecks(label, dataText, quick) {
 }
 
 // Google Drive, sync, backups, documents, reminders and settings — against the fake Drive.
+// A new version on the site: seen on the first opening, although GitHub lets the browser keep files for 10 minutes.
+async function versionChecks(dataText) {
+  const srv = await appServer(dataText), P = await newPage(1280), root = srv.fd.folder('תקציב שנתי'); srv.fd.add({ name: 'budget.json', parents: [root.id], body: Buffer.from(dataText) });
+  setGroup('גרסה חדשה');
+  try {
+    await check('גרסה חדשה באתר מופיעה כבר בפתיחה הראשונה', 'אחרי עדכון של האפליקציה ממשיכים לראות את המסך הישן.', async () => {
+      srv.web.cache = 'max-age=600'; await P.go(srv.base + '?fd'); await P.until('!!navigator.serviceWorker.controller', 8000, 'service worker'); await P.reload(); srv.web.add['/auto-ui.js'] = '\nwindow.__NEWV = 1;';
+      const P2 = await newPage(1280); try { await P2.go(srv.base + '?fd'); must(await P2.eval('window.__NEWV') === 1, 'old file from the browser cache'); } finally { P2.close(); }
+    });
+  } finally { P.close(); srv.close(); }
+}
 async function driveChecks(dataText) {
   const data = JSON.parse(dataText);
   const srv = await appServer(dataText), fd = srv.fd;
@@ -679,8 +692,9 @@ async function driveChecks(dataText) {
         // the whole way together with the program on the PC (exists only on the user's PC)
         const val = k => (process.argv.find(a => a.startsWith(k + '=')) || '').slice(k.length + 1), F = path.join(__dirname, '..', '..', 'budget-app', 'tools', 'auto', 'test-full.js'), live = val('--full') || (realText && REAL_FILE);
         const full = () => fs.existsSync(F) && live ? require(F)({ live, shots: val('--shots'), appServer, newPage, check, must, setGroup, sleep }) : null;
-        // --part=drive|full|demo|real runs one part only, so that the parts can run at the same time (without a report)
+        // --part=version|drive|full|demo|real runs one part only, so that the parts can run at the same time (without a report)
         const on = k => !PART || PART === k;
+        if (on('version')) await versionChecks(demoText);
         if (on('drive')) await driveChecks(demoText);
         if (on('full')) await full();
         if (on('demo')) await screenChecks('נתוני דמו', demoText, ARG('--quick'));
