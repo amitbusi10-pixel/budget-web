@@ -43,3 +43,23 @@ body.mob td, body.mob th { padding: 5px 4px; }
 body.mob .pbar { min-width: 40px; }
 body.mob svg { max-width: 100%; height: auto; }
 body.mob .dlg { width: calc(100vw - 32px); }
+
+/* ---------- update from documents ---------- */
+#auto h4 { margin: 14px 0 6px; }
+#auto .banner ul { margin: 4px 0 0; padding-inline-start: 20px; }
+.achs { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.achm { padding: 6px 12px; background: var(--pri2); font-weight: 700; }
+.ach { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-top: 1px solid var(--line); cursor: pointer; }
+.ach input { width: 20px; height: 20px; flex: none; }
+.acl { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.acl small { display: block; color: var(--mut); font-size: 12px; }
+.acv { flex: none; max-width: 45%; text-align: end; }
+.acv s { color: var(--mut); font-size: 13px; }
+.aq { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; }
+.aqr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.aqr span { min-width: 90px; }
+.aqr input, .aqr select { flex: 1 1 130px; min-width: 0; font: inherit; font-size: 16px; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--in); color: var(--ink); }
+#auto details { margin-top: 10px; }
+#auto summary { cursor: pointer; }
+.achk { list-style: none; padding: 0 8px; font-size: 14px; }
+.achk li { padding: 2px 0; }

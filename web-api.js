@@ -119,12 +119,30 @@
     }
   }
   const docIds = {};
-  async function docsFolder(ym, create) {
+  async function docsRoot(create) {
     await setupFolders();
     if (!docIds._root) { const f = await findOne('מסמכים', folderId, 'application/vnd.google-apps.folder'); if (f) docIds._root = f.id; else if (create) docIds._root = await ensureFolder('מסמכים', folderId); else return null; }
+    return docIds._root;
+  }
+  async function docsFolder(ym, create) {
+    if (!(await docsRoot(create))) return null;
     if (!docIds[ym]) { const f = await findOne(ym, docIds._root, 'application/vnd.google-apps.folder'); if (f) docIds[ym] = f.id; else if (create) docIds[ym] = await ensureFolder(ym, docIds._root); else return null; }
     return docIds[ym];
   }
+  // The automatic update: the program on the PC fills auto-result.json, the app fills auto-reply.json.
+  // Both files are created HERE: the app may only see files it created itself, so the PC writes into the existing file.
+  const AUTO = { result: 'auto-result.json', reply: 'auto-reply.json' }, autoIds = {};
+  async function autoFile(kind) {
+    const root = await docsRoot(true);
+    if (!autoIds[kind]) { const f = await findOne(AUTO[kind], root); autoIds[kind] = f ? f.id : (await upload({ name: AUTO[kind], parents: [root] }, '{}')).id; }
+    return autoIds[kind];
+  }
+  async function autoRead(kind) {
+    const id = await autoFile(kind);
+    try { const t = await (await drive(`/files/${id}?alt=media`, { cache: 'no-store' })).text(); try { return JSON.parse(t.replace(/^\uFEFF/, '') || '{}'); } catch (_) { return {}; } }
+    catch (e) { if (/40[34]/.test(e.message)) delete autoIds[kind]; throw e; }
+  }
+  const autoErr = e => ({ ok: false, error: e instanceof NeedAuth ? 'צריך להתחבר ל-Google (כפתור "התחבר" למעלה).' : e.message === 'offline' ? 'אין חיבור לאינטרנט.' : e.message });
   async function remoteMeta() {
     await setupFolders();
     const f = await findOne(DATA, folderId);
@@ -395,6 +413,8 @@
       } catch (e) { return { ok: false, error: e instanceof NeedAuth ? 'צריך להתחבר ל-Google' : e.message === 'offline' ? 'אין חיבור לאינטרנט' : e.message }; }
     },
     docsDelete: async id => { try { await drive(`/files/${id}?fields=id`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; } },
+    autoGet: async () => { try { const [result, reply] = [await autoRead('result'), await autoRead('reply')]; return { ok: true, result, reply }; } catch (e) { return autoErr(e); } },
+    autoReply: async entry => { try { const old = await autoRead('reply'), log = (Array.isArray(old.log) ? old.log : []).concat([entry]).slice(-20); await upload({ name: AUTO.reply }, JSON.stringify({ log }), await autoFile('reply')); return { ok: true, reply: { log } }; } catch (e) { return autoErr(e); } },
     docsGet: async id => (await drive(`/files/${id}?alt=media`)).blob(), // used by the monthly update on the PC
     mirrorDefault: async () => ({ canceled: true }),
     openMirror: async () => window.api.openDataFolder(),

@@ -183,7 +183,7 @@ async function init() {
   applyView();
   render();
   if (r.ui && r.ui.y) scrollTo(0, r.ui.y);
-  refreshReminders();
+  refreshReminders(); refreshAuto();
   setStatus(window.__driveOnline && window.__driveOnline() ? 'מחובר ל-Google Drive ✓' : 'עובד מהעותק שבמכשיר');
   window.__onSyncNote = msg => { notice = msg; render(); };
   // Another device saved a newer version: show it (only called when nothing here is waiting to be saved).
@@ -438,8 +438,8 @@ function render() {
   showUpdate();
   const main = $('#main');
   if (!loaded) { main.innerHTML = '<section class="box">טוען…</section>'; return; }
-  const nb = (notice ? `<div class="banner bad" id="notice">${esc(notice)} <button class="sm" id="noticeX">הבנתי</button></div>` : '') + remBanner();
-  if (ui.tab === 'docs') { main.innerHTML = nb + renderDocs(); refreshDocs(); return; }
+  const nb = (notice ? `<div class="banner bad" id="notice">${esc(notice)} <button class="sm" id="noticeX">הבנתי</button></div>` : '') + remBanner() + autoBanner();
+  if (ui.tab === 'docs') { main.innerHTML = nb + renderDocs(); refreshDocs(); refreshAuto(); return; }
   if (!Object.keys(S.years).length && ui.tab !== 'settings') { main.innerHTML = nb + emptyView(); return; }
   if (ui.tab === 'summary') main.innerHTML = nb + renderYear();
   else if (ui.tab === 'settings') { main.innerHTML = nb + renderSettings(); if (!backups) refreshBackups(); }
@@ -486,8 +486,8 @@ let docMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMont
 function renderDocs() {
   const opts = []; const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1);
   for (let i = 0; i < 15; i++) { d.setMonth(d.getMonth() - 1); const v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); opts.push(`<option value="${v}"${v === docMonth ? ' selected' : ''}>${MN[d.getMonth()]} ${d.getFullYear()}</option>`); }
-  return `<section class="box set"><h3>📎 מסמכים לעדכון החודשי</h3>
-    <p class="muted">מעלים כאן את מסמכי החודש: ב-10 לחודש תלוש, פירוטי אשראי וקובץ עו"ש של החודש שעבר, וב-30 לחודש דוח אינטראקטיב של החודש עצמו. הם נשמרים ב-Google Drive שלך (בתיקייה "תקציב שנתי › מסמכים"), ובעדכון החודשי Claude לוקח אותם משם, ממלא את החודש ובודק כל מספר.</p>
+  return `<div id="autobox">${renderAuto()}</div><section class="box set"><h3>📎 מסמכים לעדכון החודשי</h3>
+    <p class="muted">מעלים כאן את מסמכי החודש: ב-10 לחודש תלוש, פירוטי אשראי וקובץ עו"ש של החודש שעבר, וב-30 לחודש דוח אינטראקטיב של החודש עצמו. הם נשמרים ב-Google Drive שלך (בתיקייה "תקציב שנתי › מסמכים"), והמחשב קורא אותם לבד (כשהוא דולק), בודק את המספרים ומכין עדכון לאישור שלך כאן.</p>
     <label class="chk">חודש: <select id="docMonth">${opts.join('')}</select></label>
     <div class="row"><label class="pri btnlike">⬆ בחר קבצים להעלאה<input type="file" id="docFiles" multiple accept=".pdf,.xlsx,.xls,.csv,.txt,image/*" hidden></label></div>
     <p class="muted" id="docMsg">${esc(docNote)}</p>
@@ -507,9 +507,9 @@ async function uploadDocs(files) {
     const r = await window.api.docsUpload(docMonth, f);
     if (r.ok) ok++; else { docNote = `⚠ ההעלאה של ${f.name} נכשלה: ${r.error}`; const m2 = $('#docMsg'); if (m2) m2.textContent = docNote; await refreshDocs(); return; }
   }
-  docNote = `✓ הועלו ${ok} קבצים. כשכל המסמכים של החודש כאן, כתוב ל-Claude "העליתי".`;
+  docNote = `✓ הועלו ${ok} קבצים. המחשב יקרא אותם לבד בתוך כמה דקות (כשהוא דולק), והעדכון יופיע כאן לאישור.`;
   const m2 = $('#docMsg'); if (m2) m2.textContent = docNote;
-  refreshDocs(); refreshReminders();
+  refreshDocs(); refreshReminders(); refreshAuto();
 }
 document.addEventListener('change', e => {
   if (e.target.id === 'docMonth') { docMonth = e.target.value; docNote = ''; $('#docMsg').textContent = ''; refreshDocs(); }
@@ -519,7 +519,7 @@ document.addEventListener('click', async e => {
   const b = e.target.closest('[data-docdel]'); if (!b) return;
   if (!(await ask('למחוק את ' + b.dataset.docname + '? (הוא עובר לסל של Drive)', { ok: 'מחק' }))) return;
   const r = await window.api.docsDelete(b.dataset.docdel);
-  if (!r.ok) tell('המחיקה נכשלה: ' + r.error); refreshDocs();
+  if (!r.ok) tell('המחיקה נכשלה: ' + r.error); refreshDocs(); refreshAuto();
 });
 function renderNav() {
   let h = `<button class="${ui.tab === 'summary' ? 'on' : ''}" data-tab="summary">📊 סיכום שנתי</button>`;

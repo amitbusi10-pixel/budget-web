@@ -143,7 +143,7 @@ function months(d) { const out = []; for (const y of Object.keys(d.years || {}).
 /* ---------------- the checks ---------------- */
 async function filesChecks() {
   setGroup('קבצים ואתר');
-  for (const f of ['app.js', 'calc.js', 'web-api.js', 'sw.js', 'register-sw.js', 'serve.js', 'test/run.js', 'test/fake-drive.js', 'test/fake-drive-server.js']) {
+  for (const f of ['app.js', 'calc.js', 'web-api.js', 'auto.js', 'auto-ui.js', 'sw.js', 'register-sw.js', 'serve.js', 'test/run.js', 'test/fake-drive.js', 'test/fake-drive-server.js']) {
     await check('הקוד תקין: ' + f, 'יש שגיאת כתיבה בקוד, והאפליקציה עלולה לא להיפתח בכלל.', () => { try { execFileSync(process.execPath, ['--check', path.join(WEB, f)], { stdio: 'pipe' }); } catch (e) { throw new Error(String(e.stderr)); } });
   }
   await check('החישובים זהים בגרסת הדפדפן ובגרסת המחשב', 'קובץ החישובים שונה בין שתי הגרסאות, ולכן הבוט שבודק את המספרים במחשב עלול לחשב אחרת מהאפליקציה.', () => {
@@ -165,7 +165,7 @@ async function filesChecks() {
   await check('העבודה בלי אינטרנט: כל הקבצים לשמירה במכשיר קיימים', 'חסר קובץ ברשימה שנשמרת במכשיר, ולכן בלי אינטרנט האפליקציה עלולה לא להיפתח.', () => {
     const sw = fs.readFileSync(path.join(WEB, 'sw.js'), 'utf8'); const list = JSON.parse((sw.match(/const FILES = (\[[^\]]+\])/) || [])[1].replace(/'/g, '"'));
     const miss = list.filter(f => f !== './' && !fs.existsSync(path.join(WEB, f))); must(!miss.length, miss.join(', '));
-    const used = ['app.js', 'calc.js', 'web-api.js', 'styles.css', 'web.css']; const notIn = used.filter(f => !list.includes(f)); must(!notIn.length, 'not cached: ' + notIn);
+    const used = ['app.js', 'calc.js', 'web-api.js', 'auto.js', 'auto-ui.js', 'styles.css', 'web.css']; const notIn = used.filter(f => !list.includes(f)); must(!notIn.length, 'not cached: ' + notIn);
   });
   await check('אין נתונים אישיים בקבצים הציבוריים', 'בקבצים שמתפרסמים באינטרנט נמצאו מספרים מהנתונים האמיתיים שלך, או כתובת מייל. Claude צריך להסיר אותם מיד.', () => {
     let tracked; try { tracked = execFileSync('git', ['ls-files'], { cwd: WEB }).toString().split('\n').filter(Boolean); } catch (_) { return { skip: 'אין git' }; }
@@ -182,7 +182,7 @@ async function filesChecks() {
   await check('האתר באינטרנט מעודכן לגרסה האחרונה', 'האתר שאתה פותח בטלפון ובמחשב עדיין לא קיבל את השינויים האחרונים. בדרך כלל זה מתעדכן לבד בתוך כמה דקות.', async () => {
     let head; try { head = f => execFileSync('git', ['show', 'HEAD:' + f], { cwd: WEB }).toString(); } catch (_) { return { skip: 'אין git' }; }
     const diff = [], local = [];
-    for (const f of ['app.js', 'calc.js', 'web-api.js', 'index.html', 'web.css', 'styles.css', 'sw.js']) {
+    for (const f of ['app.js', 'calc.js', 'web-api.js', 'auto.js', 'auto-ui.js', 'index.html', 'web.css', 'styles.css', 'sw.js']) {
       const n = s => s.replace(/\r\n/g, '\n');
       let live; try { live = await (await fetch('https://amitbusi10-pixel.github.io/budget-web/' + f, { cache: 'no-store' })).text(); } catch (_) { return { skip: 'אין אינטרנט' }; }
       if (n(live) !== n(head(f))) diff.push(f);
@@ -481,7 +481,7 @@ async function driveChecks(dataText) {
       if (!due.length) return { skip: 'אין תזכורת היום' };
       await P.eval(`__t.click('[data-remgo="0"]')`); await sleep(300); eqJ(await P.eval(`[__app.ui.tab, document.querySelector('#docMonth').value]`), ['docs', ym], 'tab/month');
     });
-    await check('העלאת שני קבצים (גם עם שם בעברית) ל-Drive, בתיקיית החודש', 'העלאת המסמכים לא עובדת, ולכן Claude לא יקבל אותם לעדכון החודשי.', async () => {
+    await check('העלאת שני קבצים (גם עם שם בעברית) ל-Drive, בתיקיית החודש', 'העלאת המסמכים לא עובדת, ולכן המחשב לא יוכל לקרוא אותם לעדכון החודשי.', async () => {
       if (!due.length) { await P.eval(`__t.tab('docs')`); await P.eval(`(() => { const s = document.querySelector('#docMonth'); s.value = '${ym}'; s.dispatchEvent(new Event('change', { bubbles: true })); return true; })()`); }
       await P.files('#docFiles', [f1, f2]); await P.until(`/✓|⚠/.test(document.querySelector('#docMsg').textContent)`, 10000, 'upload message').catch(async e => { throw new Error(e.message + ' | msg=' + await P.eval(`document.querySelector('#docMsg') && document.querySelector('#docMsg').textContent`) + ' tab=' + await P.eval('__app.ui.tab') + ' errs=' + P.errors.join(';') + ' calls=' + fd.calls().slice(-4).join(',')); }); const um = await P.eval(`document.querySelector('#docMsg').textContent`); must(/✓ הועלו 2/.test(um), um);
       const folder = fd.byPath('תקציב שנתי', 'מסמכים', ym); must(folder, 'month folder'); const fs2 = fd.children(folder);
@@ -520,6 +520,73 @@ async function driveChecks(dataText) {
       eqJ(JSON.parse(r), ['ib:2026-10', 'docs:2026-10', 'docs:2026-10', 'docs:2026-10 ib:2026-11', 'ib:2026-11', 'docs:2026-11 ib:2026-12', 'docs:2026-12', 'docs:2027-01', 'docs:2027-01 ib:2027-02', 'docs:2026-11'], 'dates');
     });
     fs.rmSync(tmp, { recursive: true, force: true });
+
+    setGroup('עדכון אוטומטי מהמסמכים');
+    // the PC program is played here by the test: it writes into the file that the app created in Drive
+    const docsRoot = () => fd.byPath('תקציב שנתי', 'מסמכים'), autoF = n => fd.children(docsRoot()).find(f => f.name === n);
+    const put = r => { const f = autoF('auto-result.json'); f.body = Buffer.from(JSON.stringify(r)); f.version++; };
+    const budget = () => JSON.parse(fd.children(fd.byPath('תקציב שנתי')).find(f => f.name === 'budget.json').body.toString());
+    const openDocs = async () => { await P.eval(`__t.tab('docs')`); await P.eval('refreshAuto()'); await sleep(250); };
+    const autoText = () => P.eval(`(document.querySelector('#auto')||{}).textContent||''`);
+    const sNow = JSON.parse(await P.eval('JSON.stringify(__app.S)')), ay = Math.max(...Object.keys(sNow.years).map(Number)), am = Math.max(...Object.keys(sNow.years[ay].months).map(Number)), aMo = sNow.years[ay].months[am], aCard = aMo.cards[0], cardNew = (+aCard.amount || 0) + 111;
+    const result = { id: 'test1', at: Date.now(), replySeen: [], bankEnd: '10.12.2026', note: 'עדכון ממסמכים באפליקציה: בדיקה', files: [{ ym, name: 'טוב.pdf', ok: true, label: 'תלוש' }, { ym, name: 'תמונה.jpg', ok: false, label: 'תמונה: המחשב לא קורא' }],
+      changes: [{ id: 'c1', y: ay, m: am, op: 'set', sec: 'cards', row: aCard.name.trim(), field: 'amount', value: cardNew, old: aCard.amount, extra: { date: '10/12/26' }, label: 'כרטיס בדיקה', src: 'בנק' }, { id: 'c2', y: ay, m: am, op: 'rate', value: 3.987, old: aMo.rate, label: 'שער הדולר', src: 'בנק ישראל' }],
+      questions: [{ id: 'q1', y: ay, m: am, kind: 'in', amount: 77, date: '05/12/26', bankDate: '2026-12-05', act: 'זיכוי', det: 'פלוני <b>', text: 'זיכוי · פלוני <b>', suggest: 'פלוני', type: 'זיכוי' }, { id: 'q2', y: ay, m: am, kind: 'out', amount: 88, date: '06/12/26', bankDate: '2026-12-06', act: 'העברה', det: '', text: 'העברה', suggest: 'העברה', type: 'העברה' }, { id: 'q3', y: ay, m: am, kind: 'cash', text: 'היה מזומן?' }],
+      checks: [{ s: 'ok', t: 'יתרות הבנק רצופות' }, { s: 'warn', t: 'חסר תלוש', m: am }] };
+    await check('האפליקציה יוצרת ב-Drive את שני הקבצים שהמחשב צריך', 'בלי הקבצים האלה המחשב לא יכול להחזיר לאפליקציה את העדכון.', async () => { await openDocs(); must(autoF('auto-result.json') && autoF('auto-reply.json'), 'files'); must(/עוד לא קרא מסמכים/.test(await autoText()), await autoText()); });
+    await check('עדכון שהמחשב הכין מוצג: שינויים, שאלות, בדיקות וקובץ שלא נקרא', 'המחשב הכין עדכון, אבל לא רואים אותו באפליקציה.', async () => {
+      put(result); await openDocs(); const t = await autoText(); for (const w of ['כרטיס בדיקה', 'שער הדולר', '3.987', 'פלוני <b>', 'היה מזומן?', 'חסר תלוש', 'תמונה.jpg']) must(t.includes(w), 'חסר: ' + w); must(await P.eval(`__t.qa('[data-ach]').length`) === 2, 'rows');
+      await P.eval(`__t.tab('summary')`); must(await P.eval(`!!document.querySelector('#autoBanner')`), 'banner on other screens');
+    });
+    await check('"ביטול" בחלון האישור לא משנה כלום', 'לחיצה על ביטול הכניסה את העדכון בכל זאת.', async () => { await openDocs(); const b = await P.eval('JSON.stringify(__app.S)'); await P.eval(`__t.click('#autoApply')`); await P.eval('__t.dlg(false)'); await sleep(300); must(await P.eval('JSON.stringify(__app.S)') === b, 'changed'); });
+    await check('אישור: השינויים והתשובות נכנסים, מה שהסרתי לא נכנס, ונשמר גיבוי', 'אישור העדכון מכניס מספרים לא נכונים, או בלי גיבוי.', async () => {
+      await openDocs(); const n0 = fd.children(bk).filter(f => /before-update/.test(f.name)).length;
+      await P.eval(`__t.qa('[data-ach="c2"]')[0].click()`);
+      const set = (id, k, v) => P.eval(`(() => { const e = document.querySelector('[data-aq="${id}"][data-af="${k}"]'); e.value = '${v}'; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+      await set('q1', 'choice', 'income'); await set('q3', 'in', '50'); await set('q3', 'inName', 'שולחן');
+      await P.eval(`__t.click('#autoApply')`); await P.eval('__t.dlg(true)'); await P.until(`!autoBusy && autoLog().length === 1`, 10000, 'apply'); await sleep(600);
+      const b = budget(), m = b.years[ay].months[am]; must(m.cards[0].amount === cardNew, 'card'); must(m.rate === aMo.rate, 'unchecked change went in');
+      must(m.income.some(x => x.amount === 77 && x.source === 'פלוני'), 'answer 1'); must(m.income.some(x => x.amount === 50 && x.source === 'שולחן'), 'cash'); must(!m.transfers.some(x => x.amount === 88), 'unanswered went in');
+      must(fd.children(bk).filter(f => /before-update/.test(f.name)).length === n0 + 1, 'backup'); must((b.updates || []).length === (sNow.updates || []).length + 1, 'update number');
+      const e = JSON.parse(autoF('auto-reply.json').body.toString()).log[0]; eqJ([e.applied, e.dismissed, e.answers.map(a => a.id)], [['c1'], ['c2'], ['q1', 'q3']], 'reply');
+    });
+    await check('אחרי האישור נשארת רק השאלה שלא ענית עליה', 'אחרי אישור, האפליקציה מציעה שוב את אותם שינויים.', async () => { await openDocs(); must(await P.eval(`__t.qa('[data-ach]').length`) === 0, 'changes still offered'); eqJ(await P.eval(`[...new Set(__t.qa('[data-aq]').map(e => e.dataset.aq))]`), ['q2'], 'questions'); });
+    await check('כשהכול תואם מוצג "התקציב תואם למסמכים"', 'לא ברור מהמסך שאין מה לעדכן.', async () => { put({ ...result, id: 'test2', changes: [], questions: [], replySeen: JSON.parse(autoF('auto-reply.json').body.toString()).log.map(l => l.at) }); await openDocs(); must(/התקציב תואם למסמכים/.test(await autoText()), await autoText()); });
+    await check('תקלה במחשב או קובץ תוצאה שבור: הודעה, והתקציב לא משתנה', 'תקלה במחשב גורמת למסך ריק או לשינוי בנתונים.', async () => {
+      const b = await P.eval('JSON.stringify(__app.S)'); put({ ...result, id: 'test3', error: 'קובץ פגום', changes: [], questions: [] }); await openDocs(); must(/הייתה תקלה/.test(await autoText()), 'error text');
+      const f = autoF('auto-result.json'); f.body = Buffer.from('{"id": "x", "cha'); f.version++; await openDocs(); must(/עוד לא קרא/.test(await autoText()), await autoText()); must(await P.eval('JSON.stringify(__app.S)') === b, 'changed');
+    });
+    await check('ביטול (↶) מחזיר את התקציב למה שהיה לפני העדכון', 'אי אפשר לבטל עדכון שאושר.', async () => { await P.eval(`__t.click('#undo')`); await sleep(900); eqJ(JSON.parse(await P.eval('JSON.stringify(__app.S)')).years[ay].months[am].cards, aMo.cards, 'undo'); });
+
+    // trouble: the same screen when things go wrong in the middle
+    let tn = 0; const bCard = () => budget().years[ay].months[am].cards[0].amount, incomes = (a, b = budget()) => b.years[ay].months[am].income.filter(x => x.amount === a).length;
+    const fresh = async (over = {}) => { tn++; await sleep(300); const r = { ...result, id: 'trouble' + tn, replySeen: (JSON.parse(autoF('auto-reply.json').body.toString()).log || []).map(l => l.at), questions: [{ ...result.questions[0], id: 'tq' + tn, amount: 1000 + tn, text: 'שאלה', suggest: 'פלוני' }], changes: [{ ...result.changes[0], id: 'tc' + tn, value: 5000 + tn }], ...over }; put(r); await openDocs(); return r; };
+    const answer = id => P.eval(`(() => { const e = document.querySelector('[data-aq="${id}"][data-af="choice"]'); e.value = 'income'; e.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await check('לחיצה כפולה על "אישור": העדכון נכנס פעם אחת בלבד', 'לחיצה כפולה רושמת את אותה הכנסה פעמיים.', async () => {
+      await fresh(); await answer('tq' + tn); await P.eval(`(() => { const b = document.querySelector('#autoApply'); b.click(); b.click(); return true; })()`); await P.eval('__t.dlg(true)'); await P.eval(`(() => { const b = document.querySelector('#autoApply'); if (b) b.click(); return true; })()`); await P.until('!autoBusy', 8000, 'busy'); await sleep(900); await P.eval('__t.closeDlgs()');
+      must(incomes(1000 + tn) === 1 && bCard() === 5000 + tn, `${incomes(1000 + tn)} שורות`);
+    });
+    await check('אושר בינתיים במכשיר אחר: שום דבר לא נכנס פעמיים, ומוצג המצב העדכני', 'אישור בטלפון ובמחשב באותו זמן מכפיל הכנסות.', async () => {
+      const r = await fresh(); await answer('tq' + tn); const before = JSON.stringify(budget()), f = autoF('auto-reply.json'), j = JSON.parse(f.body.toString()); j.log.push({ at: 12345 + tn, result: r.id, applied: ['tc' + tn], dismissed: [], answers: [{ id: 'tq' + tn }] }); f.body = Buffer.from(JSON.stringify(j)); f.version++;
+      await P.eval(`__t.click('#autoApply')`); await P.eval('__t.dlg(true)'); await sleep(900); const msg = await P.eval(`document.querySelector('#dlgMsg').textContent`); await P.eval('__t.closeDlgs()'); must(/השתנה בינתיים/.test(msg), msg); must(JSON.stringify(budget()) === before, 'changed');
+    });
+    await check('השרת של Google נופל בזמן האישור: התקציב לא משתנה, ואחרי שהוא חוזר האישור עובד', 'תקלה בזמן אישור משאירה תקציב חצי מעודכן.', async () => {
+      await fresh(); await answer('tq' + tn); const local = await P.eval('JSON.stringify(S)'); fd.setMode('500'); await P.eval(`__t.click('#autoApply')`); await P.eval('__t.dlg(true)'); await sleep(900); const msg = await P.eval(`document.querySelector('#dlgMsg').textContent`); await P.eval('__t.closeDlgs()'); fd.setMode('ok');
+      must(/לא השתנה/.test(msg), msg); must(await P.eval('JSON.stringify(S)') === local, 'changed'); await openDocs(); await P.eval(`__t.click('#autoApply')`); await P.eval('__t.dlg(true)'); await P.until('!autoBusy', 8000, 'busy'); await sleep(900); must(incomes(1000 + tn) === 1, 'retry');
+    });
+    await check('הגיבוי נכשל: העדכון לא נכנס', 'עדכון נכנס בלי שנשמר גיבוי לפניו.', async () => {
+      await fresh(); const local = await P.eval('JSON.stringify(S)'); await P.eval(`(() => { window.__bk = window.api.backupNow; window.api.backupNow = async () => ({ name: null, error: 'בדיקה' }); return true; })()`); await P.eval(`__t.click('#autoApply')`); await P.eval('__t.dlg(true)'); await sleep(900); const msg = await P.eval(`document.querySelector('#dlgMsg').textContent`); await P.eval('__t.closeDlgs()'); await P.eval('(() => { window.api.backupNow = window.__bk; return true; })()');
+      must(/הגיבוי נכשל/.test(msg), msg); must(await P.eval('JSON.stringify(S)') === local, 'changed');
+    });
+    await check('החיבור נופל אחרי השמירה: התשובות נשמרות במכשיר ונשלחות לבד כשהחיבור חוזר', 'התשובות שלך הולכות לאיבוד, והמחשב שואל שוב.', async () => {
+      await fresh(); await answer('tq' + tn); await P.eval(`(() => { window.__ar = window.api.autoReply; window.api.autoReply = async () => ({ ok: false, error: 'אין' }); return true; })()`); await P.eval(`__t.click('#autoApply')`); await P.eval('__t.dlg(true)'); await sleep(1500); await P.eval('__t.closeDlgs()'); must(incomes(1000 + tn) === 1, 'not saved'); must(await P.eval(`!!localStorage.getItem('auto-pending')`), 'not kept');
+      await openDocs(); must(await P.eval(`__t.qa('[data-aq="tq${tn}"]').length`) === 0, 'asked again'); await P.eval('(() => { window.api.autoReply = window.__ar; return true; })()'); await openDocs(); const log = JSON.parse(autoF('auto-reply.json').body.toString()).log; must(log.filter(l => (l.answers || []).some(a => a.id === 'tq' + tn)).length === 1, 'not sent'); must(!(await P.eval(`localStorage.getItem('auto-pending')`)), 'still pending');
+    });
+    await check('הערך השתנה ידנית אחרי שהמחשב קרא: מוצג הערך של עכשיו', 'האפליקציה מציגה ערך ישן כאילו הוא הנוכחי.', async () => { await fresh(); await P.eval(`(() => { S.years[${ay}].months[${am}].cards[0].amount = 4321; paintAuto(); return true; })()`); must((await autoText()).includes('4,321'), 'current value'); });
+    await check('שם קובץ או טקסט עם קוד זדוני מוצג כטקסט בלבד', 'מסמך עם שם מיוחד יכול להריץ קוד באפליקציה.', async () => { const x = '<img src=x onerror=window.__hack=1>'; await fresh({ files: [{ ym, name: x, ok: false, label: x }], checks: [{ s: 'bad', t: x }], questions: [{ ...result.questions[0], id: '"><b>', text: x, suggest: x }], changes: [{ ...result.changes[0], id: '"' + x, label: x, src: x }], error: x }); await sleep(300); must(!(await P.eval('window.__hack')) && !(await P.eval(`document.querySelectorAll('#auto img').length`)), 'code ran'); });
+    await check('עדכון ענק (300 שינויים) במסך טלפון: מוצג מהר ובלי גלילה לרוחב', 'עדכון גדול תוקע את המסך או חורג ממנו.', async () => { await P.size(390, true); await sleep(300); await fresh({ changes: Array.from({ length: 300 }, (_, i) => ({ ...result.changes[0], id: 'big' + i, value: 90000 + i, label: 'שינוי ארוך במיוחד עם שם שלא נגמר מספר ' + i, src: 'מקור ארוך מאוד '.repeat(4) })) }); const r = await P.eval(`(() => { const t = performance.now(); paintAuto(); return [__t.qa('[data-ach]').length, Math.round(performance.now() - t), document.documentElement.scrollWidth <= innerWidth + 1]; })()`); await P.size(1280); await sleep(300); must(r[0] === 300 && r[1] < 500 && r[2], JSON.stringify(r)); return r[1] + ' אלפיות שנייה'; });
+    await check('המחשב כבוי: קובץ שהועלה מסומן "מחכים שהמחשב יקרא"', 'לא ברור שהקובץ עוד לא נקרא.', async () => { put({ ...result, id: 'off', files: [], changes: [], questions: [] }); await openDocs(); await P.eval(`(() => { autoFiles = [{ ym: '${ym}', name: 'חדש.pdf' }]; paintAuto(); return true; })()`); must(/מחכים שהמחשב יקרא: חדש.pdf/.test(await autoText()), await autoText()); });
+    await check('אחרי כל התקלות: התקציב ב-Drive תקין וזהה למה שבמסך', 'התקלות השאירו הבדל בין המסך ל-Drive.', async () => { await P.eval('(async () => { queueSave(true); await flushSave(); return true; })()'); await sleep(900); eqJ(budget().years, JSON.parse(await P.eval('JSON.stringify(S.years)')), 'years'); });
 
     setGroup('הגדרות ותצוגה');
     await check('בחירת "תצוגת טלפון" מחליפה לכרטיסים, ו"מחשב" מחזיר', 'בחירת התצוגה בהגדרות לא משנה את המסך.', async () => {
