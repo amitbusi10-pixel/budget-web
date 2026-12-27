@@ -63,3 +63,34 @@ body.mob .dlg { width: calc(100vw - 32px); }
 #auto summary { cursor: pointer; }
 .achk { list-style: none; padding: 0 8px; font-size: 14px; }
 .achk li { padding: 2px 0; }
+
+/* step by step */
+.stp { display: flex; gap: 6px; margin: 2px 0 14px; padding: 0; list-style: none; }
+.stp li { flex: 1; font-size: 13px; color: var(--mut); border-top: 6px solid var(--line); border-radius: 3px; padding-top: 4px; text-align: center; }
+.stp li.on { border-color: var(--pri); color: var(--ink); }
+.stp li.now { font-weight: 700; }
+#auto { max-width: 720px; margin-inline: auto; }
+#auto h3 { font-size: 21px; }
+.aln { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: var(--in); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 8px; }
+.aln > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.aln small { display: block; color: var(--mut); font-size: 13.5px; }
+.aln .st { flex: none; font-weight: 600; }
+.st.ok { color: var(--ok); } .st.w { color: var(--warn); } .st.mu { color: var(--mut); font-weight: 400; }
+#auto .bigb { display: block; width: 100%; text-align: center; font: inherit; font-size: 18px; font-weight: 700; border: 0; border-radius: 12px; padding: 14px; margin-top: 12px; background: var(--pri); color: #fff; cursor: pointer; }
+#auto .bigb.go { background: #1f8f55; }
+#auto .bigb.sec { background: var(--pri2); color: var(--ink); font-weight: 600; font-size: 16px; }
+#auto .bigb:disabled { opacity: .5; }
+.aop { display: block; width: 100%; text-align: start; font: inherit; font-size: 17px; font-weight: 600; color: var(--ink); background: var(--in); border: 2px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 8px; cursor: pointer; }
+.aop small { display: block; font-weight: 400; font-size: 14px; color: var(--mut); }
+.aop.on { border-color: var(--pri); background: var(--pri2); }
+.aop.on::before { content: '✓ '; }
+.ain { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.ain label { flex: 1 1 150px; font-size: 14px; color: var(--mut); }
+.ain input, .ain select { display: block; width: 100%; font: inherit; font-size: 16px; padding: 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--in); color: var(--ink); }
+.arem { display: flex; gap: 10px; align-items: center; margin-top: 12px; cursor: pointer; }
+.arem input { width: 22px; height: 22px; flex: none; }
+.alk { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; margin-top: 10px; }
+.alk button { font: inherit; background: none; border: 0; color: var(--pri); cursor: pointer; padding: 8px 4px; text-decoration: underline; }
+.qbig { font-size: 21px; font-weight: 700; margin: 2px 0; }
+.banner.good { background: var(--okbg); color: var(--ink); }
+.r.anew { outline: 2px solid var(--ok); outline-offset: 4px; border-radius: 6px; margin-block: 10px; }

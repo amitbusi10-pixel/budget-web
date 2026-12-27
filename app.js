@@ -443,7 +443,7 @@ function render() {
   if (!Object.keys(S.years).length && ui.tab !== 'settings') { main.innerHTML = nb + emptyView(); return; }
   if (ui.tab === 'summary') main.innerHTML = nb + renderYear();
   else if (ui.tab === 'settings') { main.innerHTML = nb + renderSettings(); if (!backups) refreshBackups(); }
-  else main.innerHTML = nb + renderMonth(ui.tab);
+  else { main.innerHTML = nb + renderMonth(ui.tab); autoMarkRows(); }
   updateTotals();
   btns();
 }
@@ -468,6 +468,7 @@ async function refreshReminders() {
     try { if (localStorage.getItem("rem-" + r.kind + "-" + r.ym)) continue; } catch (e) {}
     // a monthly data update logged after the reminder date means that month's documents were already handled
     if ((S.updates || []).some(u => { const p = String(u.date || "").split(".").map(Number); return p.length === 3 && +new Date(2000 + p[2], p[1] - 1, p[0]) >= +r.since; })) continue;
+    if (autoHave(r)) continue; // the PC already read that month's documents
     const l = await window.api.docsList(r.ym);
     if (l.ok && l.files.some(f => f.time >= +r.since)) continue;
     out.push(r);
@@ -486,12 +487,10 @@ let docMonth = (() => { const d = new Date(); d.setDate(1); d.setMonth(d.getMont
 function renderDocs() {
   const opts = []; const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() + 1);
   for (let i = 0; i < 15; i++) { d.setMonth(d.getMonth() - 1); const v = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); opts.push(`<option value="${v}"${v === docMonth ? ' selected' : ''}>${MN[d.getMonth()]} ${d.getFullYear()}</option>`); }
-  return `<div id="autobox">${renderAuto()}</div><section class="box set"><h3>📎 מסמכים לעדכון החודשי</h3>
-    <p class="muted">מעלים כאן את מסמכי החודש: ב-10 לחודש תלוש, פירוטי אשראי וקובץ עו"ש של החודש שעבר, וב-30 לחודש דוח אינטראקטיב של החודש עצמו. הם נשמרים ב-Google Drive שלך (בתיקייה "תקציב שנתי › מסמכים"), והמחשב קורא אותם לבד (כשהוא דולק), בודק את המספרים ומכין עדכון לאישור שלך כאן.</p>
-    <label class="chk">חודש: <select id="docMonth">${opts.join('')}</select></label>
-    <div class="row"><label class="pri btnlike">⬆ בחר קבצים להעלאה<input type="file" id="docFiles" multiple accept=".pdf,.xlsx,.xls,.csv,.txt,image/*" hidden></label></div>
-    <p class="muted" id="docMsg">${esc(docNote)}</p>
-    <div id="doclist"><p class="muted">טוען…</p></div></section>`;
+  return `<div id="autobox">${renderAuto()}</div><section class="box set"><details id="docOld"><summary>📁 הקבצים שהועלו</summary>
+    <label class="chk">תיקייה: <select id="docMonth">${opts.join('')}</select></label>
+    <p class="muted">המחשב מזהה לבד לאיזה חודש שייך כל קובץ, בלי קשר לתיקייה.</p>
+    <div id="doclist"><p class="muted">טוען…</p></div></details></section>`;
 }
 async function refreshDocs() {
   const el = $('#doclist'); if (!el) return;
@@ -507,12 +506,12 @@ async function uploadDocs(files) {
     const r = await window.api.docsUpload(docMonth, f);
     if (r.ok) ok++; else { docNote = `⚠ ההעלאה של ${f.name} נכשלה: ${r.error}`; const m2 = $('#docMsg'); if (m2) m2.textContent = docNote; await refreshDocs(); return; }
   }
-  docNote = `✓ הועלו ${ok} קבצים. המחשב יקרא אותם לבד בתוך כמה דקות (כשהוא דולק), והעדכון יופיע כאן לאישור.`;
+  docNote = `✓ ${ok === 1 ? 'הועלה קובץ אחד' : `הועלו ${ok} קבצים`}.`; autoView = '';
   const m2 = $('#docMsg'); if (m2) m2.textContent = docNote;
   refreshDocs(); refreshReminders(); refreshAuto();
 }
 document.addEventListener('change', e => {
-  if (e.target.id === 'docMonth') { docMonth = e.target.value; docNote = ''; $('#docMsg').textContent = ''; refreshDocs(); }
+  if (e.target.id === 'docMonth') { docMonth = e.target.value; docNote = ''; const m2 = $('#docMsg'); if (m2) m2.textContent = ''; refreshDocs(); }
   if (e.target.id === 'docFiles' && e.target.files.length) { uploadDocs(e.target.files); e.target.value = ''; }
 });
 document.addEventListener('click', async e => {
