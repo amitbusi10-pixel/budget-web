@@ -106,7 +106,7 @@ function autoUploadStep(r, o) {
   if (o.ch.length || o.qs.length) h += '<button class="bigb go" data-ag="cont">יש עדכון שמחכה לך. להמשך</button>';
   if (n) h += `<h4>מה צריך ל${MN[n.m - 1]} ${n.y}</h4><p class="muted">לא בוחרים חודש. המחשב מזהה לבד מה כל קובץ ולאן הוא שייך.</p>` + n.items.map(i => { const later = i.s === 'miss' && i.due && today < i.due;
     return `<div class="aln"><span>${esc(i.t)}${i.n ? `<small>${esc(i.n)}</small>` : ''}</span>${i.s === 'ok' ? '<span class="st ok">✓ הועלה</span>' : i.s === 'none' ? '<span class="st mu">לא צריך</span>' : later ? `<span class="st mu">ב-${+i.due.slice(8)}.${+i.due.slice(5, 7)}</span>` : i.s === 'part' ? '<span class="st w">חלקי</span>' : '<span class="st w">חסר</span>'}</div>`; }).join('');
-  else h += '<p class="muted">מעלים יחד את כל המסמכים: עו"ש, תלוש, פירוטי כרטיסים, וב-30 לחודש דוח אינטראקטיב. המחשב מזהה לבד לאיזה חודש כל אחד שייך.</p>';
+  else h += '<p class="muted">מעלים יחד את כל המסמכים: עו"ש, תלוש, פירוטי כרטיסים ודוח אינטראקטיב של החודש שעבר. המחשב מזהה לבד לאיזה חודש כל אחד שייך.</p>';
   return h + autoUp('⬆ בחירת קבצים');
 }
 function autoReadStep(p) {

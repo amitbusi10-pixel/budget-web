@@ -231,7 +231,7 @@ function cell(sec, i, f, v, row) {
 function section(sec, m) {
   const c = COLS[sec], rows = m[sec] || [];
   let h = `<section class="box" data-sec="${sec}"><div class="bh"><h3>${c.t}</h3><span class="tot" data-tot="${sec}"></span></div>`;
-  if (sec === 'investments') h += `<div class="det" style="margin-bottom:8px"><span class="muted" id="upd30">עודכן ב-30 לחודש</span></div>`;
+  if (sec === 'investments') h += `<div class="det" style="margin-bottom:8px"><span class="muted" id="upd30">נכון לסוף החודש</span></div>`;
   h += `<div class="hd" style="--c:${c.c}">${c.f.map(f => `<div>${f[1]}</div>`).join('')}<div></div></div>`;
   rows.forEach((r, i) => { h += `<div class="r" style="--c:${c.c}">${c.f.map(f => cell(sec, i, f, r[f[0]], r)).join('')}<button class="del" title="מחק שורה" data-del="${sec}|${i}">✕</button></div>`; });
   h += `<button class="add" data-add="${sec}">＋ הוסף שורה</button></section>`;
@@ -447,17 +447,14 @@ function render() {
   updateTotals();
   btns();
 }
-/* ---------- upload reminders: on the 10th the month-end documents (payslip, cards, bank) of the previous month,
-   on the 30th (or the month's last day) the Interactive report of this month. A reminder disappears once a file was
+/* ---------- upload reminder: one a month. From the 10th, all the documents of the previous month (payslip, cards, bank,
+   Interactive report; after a quarter also Meitav). It disappears once a file was
    uploaded to that month after its date (seen on every device, since it is read from Drive) or "כבר טיפלתי" was pressed. */
 const ymOf = (y, m) => y + "-" + String(m + 1).padStart(2, "0");
 function dueReminders(now) {
   const y = now.getFullYear(), m = now.getMonth(), d = now.getDate(), out = [];
-  const thr = (yy, mm) => Math.min(30, new Date(yy, mm + 1, 0).getDate());
   if (d >= 10) { const p = new Date(y, m - 1, 1); out.push({ kind: "docs", ym: ymOf(p.getFullYear(), p.getMonth()), since: new Date(y, m, 10),
-    text: "הגיע הזמן להעלות את מסמכי " + MN[p.getMonth()] + ": תלוש, פירוטי האשראי וקובץ עו״ש" }); }
-  if (d >= thr(y, m)) out.push({ kind: "ib", ym: ymOf(y, m), since: new Date(y, m, thr(y, m)), text: "הגיע הזמן להעלות את דוח אינטראקטיב של " + MN[m] });
-  else if (d < 10) { const p = new Date(y, m - 1, 1); out.push({ kind: "ib", ym: ymOf(p.getFullYear(), p.getMonth()), since: new Date(p.getFullYear(), p.getMonth(), thr(p.getFullYear(), p.getMonth())), text: "הגיע הזמן להעלות את דוח אינטראקטיב של " + MN[p.getMonth()] }); }
+    text: "הגיע הזמן להעלות את מסמכי " + MN[p.getMonth()] + ": תלוש, פירוטי האשראי, קובץ עו״ש ודוח אינטראקטיב" + (p.getMonth() % 3 === 2 ? ", וגם דוחות מיטב" : "") }); }
   return out;
 }
 let reminders = [];

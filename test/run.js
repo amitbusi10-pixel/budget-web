@@ -185,7 +185,7 @@ async function filesChecks() {
     let head; try { head = f => execFileSync('git', ['show', 'HEAD:' + f], { cwd: WEB }).toString(); } catch (_) { return { skip: 'אין git' }; }
     const diff = [], local = [];
     for (const f of ['app.js', 'calc.js', 'web-api.js', 'auto.js', 'auto-ui.js', 'index.html', 'web.css', 'styles.css', 'sw.js']) {
-      const n = s => s.replace(/\r\n/g, '\n');
+      const n = s => s.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
       let live; try { live = await (await fetch('https://amitbusi10-pixel.github.io/budget-web/' + f, { cache: 'no-store' })).text(); } catch (_) { return { skip: 'אין אינטרנט' }; }
       if (n(live) !== n(head(f))) diff.push(f);
       if (n(fs.readFileSync(path.join(WEB, f), 'utf8')) !== n(head(f))) local.push(f);
@@ -528,9 +528,10 @@ async function driveChecks(dataText) {
       await P.eval(`reminders = [{ kind: 'test', ym: '2001-01', text: 'בדיקה' }]; render(); true`); await P.eval(`__t.click('[data-remok="0"]')`);
       must(await P.eval(`__t.qa('[data-rem]').length`) === 0, 'still shown'); must(await P.eval(`localStorage.getItem('rem-test-2001-01')`) === '1', 'not remembered');
     });
-    await check('מועדי התזכורות: ב-10 מסמכי החודש שעבר, ב-30 (או בסוף החודש) דוח אינטראקטיב', 'התזכורות מופיעות בתאריך הלא נכון.', async () => {
+    await check('תזכורת אחת בחודש: מה-10, על כל מסמכי החודש שעבר כולל אינטראקטיב', 'התזכורות מופיעות בתאריך הלא נכון.', async () => {
       const r = await P.eval(`JSON.stringify([[2026,10,9],[2026,10,10],[2026,10,29],[2026,10,30],[2026,11,3],[2026,11,31],[2027,0,10],[2027,1,27],[2027,1,28],[2026,11,15]].map(([y,m,d]) => dueReminders(new Date(y,m,d)).map(r => r.kind + ':' + r.ym).join(' ')))`);
-      eqJ(JSON.parse(r), ['ib:2026-10', 'docs:2026-10', 'docs:2026-10', 'docs:2026-10 ib:2026-11', 'ib:2026-11', 'docs:2026-11 ib:2026-12', 'docs:2026-12', 'docs:2027-01', 'docs:2027-01 ib:2027-02', 'docs:2026-11'], 'dates');
+      eqJ(JSON.parse(r), ['', 'docs:2026-10', 'docs:2026-10', 'docs:2026-10', '', 'docs:2026-11', 'docs:2026-12', 'docs:2027-01', 'docs:2027-01', 'docs:2026-11'], 'dates');
+      const tx = JSON.parse(await P.eval(`JSON.stringify([[2027,0,10],[2027,1,10]].map(([y,m,d]) => dueReminders(new Date(y,m,d))[0].text))`)); must(tx.every(t => /אינטראקטיב/.test(t)) && /מיטב/.test(tx[0]) && !/מיטב/.test(tx[1]), tx.join());
     });
     fs.rmSync(tmp, { recursive: true, force: true });
 
